@@ -13,12 +13,14 @@ main{max-width:650px;margin:25px auto;padding:18px}
 .card{background:white;padding:22px;margin-bottom:18px;border-radius:12px;box-shadow:0 2px 10px #0001}
 input,button{box-sizing:border-box;width:100%;padding:13px;margin:8px 0;border-radius:7px;font-size:16px}
 input{border:1px solid #ccc}
-button{background:#087b58;color:white;border:0;font-weight:bold}
+button{background:#087b58;color:white;border:0;font-weight:bold;cursor:pointer}
 button.secondary{background:#102b50}
+button:disabled{opacity:.6;cursor:not-allowed}
 .task{border:1px solid #ddd;padding:14px;margin:12px 0;border-radius:9px}
 .muted{color:#65738a;font-size:14px}
 .hidden{display:none}
 #message{white-space:pre-wrap;color:#b42318}
+.taskMessage{font-size:14px;white-space:pre-wrap}
 </style>
 </head>
 <body>
@@ -29,6 +31,7 @@ button.secondary{background:#102b50}
 </header>
 
 <main>
+
 <div id="auth" class="card">
 <h2>Member Login</h2>
 <input id="email" type="email" placeholder="Email address">
@@ -41,6 +44,7 @@ button.secondary{background:#102b50}
 </div>
 
 <div id="dashboard" class="hidden">
+
 <div class="card">
 <h2>Welcome to CHUTTY!</h2>
 <p>Member name: <strong id="memberName"></strong></p>
@@ -62,9 +66,10 @@ button.secondary{background:#102b50}
 <h2>Member Services</h2>
 <p>Referral programme: Coming soon</p>
 <p>Wallet and withdrawals: Coming soon</p>
-<p class="muted">Rewards depend on verified advertising revenue and published conditions.</p>
+<p class="muted">Rewards depend on verified advertising revenue and published conditions. Listed task rewards are not guaranteed payments.</p>
 <button id="logoutBtn">Logout</button>
 </div>
+
 </div>
 </main>
 
@@ -81,12 +86,16 @@ const auth = document.getElementById("auth");
 const dashboard = document.getElementById("dashboard");
 const message = document.getElementById("message");
 
+let currentUser = null;
+
 function showAuth() {
+  currentUser = null;
   auth.classList.remove("hidden");
   dashboard.classList.add("hidden");
 }
 
 function showDashboard(user) {
+  currentUser = user;
   auth.classList.add("hidden");
   dashboard.classList.remove("hidden");
 
@@ -126,6 +135,11 @@ document.getElementById("registerBtn").onclick = async () => {
   if (!email || !password || !fullName) {
     document.getElementById("fullname").classList.remove("hidden");
     message.textContent = "Enter your full name, email and password.";
+    return;
+  }
+
+  if (password.length < 6) {
+    message.textContent = "Password must have at least 6 characters.";
     return;
   }
 
@@ -171,6 +185,54 @@ document.getElementById("loginBtn").onclick = async () => {
   }
 };
 
+async function submitTask(taskId, proofInput, statusText, submitButton) {
+  if (!currentUser) {
+    statusText.textContent = "Please log in again.";
+    return;
+  }
+
+  const proofUrl = proofInput.value.trim();
+
+  if (!proofUrl) {
+    statusText.textContent = "Please enter your proof link.";
+    return;
+  }
+
+  try {
+    const parsedUrl = new URL(proofUrl);
+
+    if (!["http:", "https:"].includes(parsedUrl.protocol)) {
+      throw new Error("Invalid link");
+    }
+  } catch {
+    statusText.textContent = "Enter a valid link beginning with https://";
+    return;
+  }
+
+  submitButton.disabled = true;
+  statusText.textContent = "Submitting your proof...";
+
+  const { error } = await client
+    .from("task_submissions")
+    .insert({
+      task_id: taskId,
+      member_id: currentUser.id,
+      proof_url: proofUrl,
+      status: "pending"
+    });
+
+  submitButton.disabled = false;
+
+  if (error) {
+    statusText.textContent = "Submission failed: " + error.message;
+    return;
+  }
+
+  proofInput.value = "";
+  statusText.textContent =
+    "Your submission has been received and is awaiting review.";
+}
+
 async function loadTasks() {
   const taskList = document.getElementById("taskList");
   taskList.textContent = "Loading tasks...";
@@ -210,7 +272,33 @@ async function loadTasks() {
     reward.textContent =
       "Listed reward: UGX " + Number(task.reward_amount).toLocaleString();
 
-    card.append(title, description, category, reward);
+    const proofLabel = document.createElement("p");
+    proofLabel.textContent = "Submit your task proof link:";
+
+    const proofInput = document.createElement("input");
+    proofInput.type = "url";
+    proofInput.placeholder = "Paste your proof link here";
+
+    const submitButton = document.createElement("button");
+    submitButton.textContent = "Submit Completed Task";
+
+    const statusText = document.createElement("p");
+    statusText.className = "taskMessage muted";
+
+    submitButton.onclick = () =>
+      submitTask(task.id, proofInput, statusText, submitButton);
+
+    card.append(
+      title,
+      description,
+      category,
+      reward,
+      proofLabel,
+      proofInput,
+      submitButton,
+      statusText
+    );
+
     taskList.appendChild(card);
   });
 }
