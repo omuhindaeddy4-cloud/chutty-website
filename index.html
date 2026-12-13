@@ -9,18 +9,20 @@
 <style>
 body{margin:0;font-family:Arial;background:#f3f6fa;color:#17233b}
 header{background:#102b50;color:white;padding:22px;text-align:center}
-main{max-width:650px;margin:25px auto;padding:18px}
+main{max-width:700px;margin:25px auto;padding:18px}
 .card{background:white;padding:22px;margin-bottom:18px;border-radius:12px;box-shadow:0 2px 10px #0001}
 input,button{box-sizing:border-box;width:100%;padding:13px;margin:8px 0;border-radius:7px;font-size:16px}
 input{border:1px solid #ccc}
 button{background:#087b58;color:white;border:0;font-weight:bold;cursor:pointer}
 button.secondary{background:#102b50}
-button:disabled{opacity:.6;cursor:not-allowed}
+button.reject{background:#b42318}
+button:disabled{opacity:.6}
 .task{border:1px solid #ddd;padding:14px;margin:12px 0;border-radius:9px}
 .muted{color:#65738a;font-size:14px}
 .hidden{display:none}
 #message{white-space:pre-wrap;color:#b42318}
-.taskMessage{font-size:14px;white-space:pre-wrap}
+.status{font-weight:bold}
+.adminTag{background:#e6f4ed;color:#087b58;padding:7px;border-radius:6px}
 </style>
 </head>
 <body>
@@ -37,7 +39,6 @@ button:disabled{opacity:.6;cursor:not-allowed}
 <input id="email" type="email" placeholder="Email address">
 <input id="password" type="password" placeholder="Password">
 <input id="fullname" placeholder="Full name (for registration)" class="hidden">
-
 <button id="loginBtn">Login</button>
 <button id="registerBtn" class="secondary">Register</button>
 <p id="message"></p>
@@ -53,6 +54,14 @@ button:disabled{opacity:.6;cursor:not-allowed}
 <h2>My Member Dashboard</h2>
 <p>Your personal CHUTTY account is active.</p>
 <p>Registration fee: UGX 5,000</p>
+<p id="adminBadge" class="hidden adminTag">PURRY ADMINISTRATOR</p>
+</div>
+
+<div id="adminPanel" class="card hidden">
+<h2>CHUTTY Admin Dashboard</h2>
+<p class="muted">Review member task submissions.</p>
+<button id="refreshSubmissions" class="secondary">Refresh Submissions</button>
+<div id="submissionList">Loading submissions...</div>
 </div>
 
 <div class="card">
@@ -63,10 +72,15 @@ button:disabled{opacity:.6;cursor:not-allowed}
 </div>
 
 <div class="card">
+<h2>My Task Submissions</h2>
+<div id="mySubmissionList">Loading your submissions...</div>
+</div>
+
+<div class="card">
 <h2>Member Services</h2>
 <p>Referral programme: Coming soon</p>
 <p>Wallet and withdrawals: Coming soon</p>
-<p class="muted">Rewards depend on verified advertising revenue and published conditions. Listed task rewards are not guaranteed payments.</p>
+<p class="muted">Rewards depend on verified advertising revenue and published conditions. Listed rewards are not guaranteed payments.</p>
 <button id="logoutBtn">Logout</button>
 </div>
 
@@ -87,14 +101,37 @@ const dashboard = document.getElementById("dashboard");
 const message = document.getElementById("message");
 
 let currentUser = null;
+let isAdmin = false;
 
 function showAuth() {
   currentUser = null;
+  isAdmin = false;
   auth.classList.remove("hidden");
   dashboard.classList.add("hidden");
+  document.getElementById("adminPanel").classList.add("hidden");
+  document.getElementById("adminBadge").classList.add("hidden");
 }
 
-function showDashboard(user) {
+async function checkAdmin() {
+  const { data, error } = await client.rpc("is_chutty_admin");
+
+  if (error) {
+    console.error("Admin verification failed:", error.message);
+    isAdmin = false;
+    return;
+  }
+
+  isAdmin = data === true;
+
+  document.getElementById("adminPanel").classList.toggle("hidden", !isAdmin);
+  document.getElementById("adminBadge").classList.toggle("hidden", !isAdmin);
+
+  if (isAdmin) {
+    loadSubmissions();
+  }
+}
+
+async function showDashboard(user) {
   currentUser = user;
   auth.classList.add("hidden");
   dashboard.classList.remove("hidden");
@@ -107,7 +144,9 @@ function showDashboard(user) {
   document.getElementById("memberEmail").textContent = user.email;
   document.getElementById("memberId").textContent = user.id;
 
+  await checkAdmin();
   loadTasks();
+  loadMySubmissions();
 }
 
 async function saveProfile(user) {
@@ -146,9 +185,7 @@ document.getElementById("registerBtn").onclick = async () => {
   const { data, error } = await client.auth.signUp({
     email,
     password,
-    options: {
-      data: { full_name: fullName }
-    }
+    options: { data: { full_name: fullName } }
   });
 
   if (error) {
@@ -179,59 +216,11 @@ document.getElementById("loginBtn").onclick = async () => {
 
   try {
     await saveProfile(data.user);
-    showDashboard(data.user);
-  } catch (profileError) {
-    message.textContent = "Profile error: " + profileError.message;
+    await showDashboard(data.user);
+  } catch (e) {
+    message.textContent = "Login error: " + e.message;
   }
 };
-
-async function submitTask(taskId, proofInput, statusText, submitButton) {
-  if (!currentUser) {
-    statusText.textContent = "Please log in again.";
-    return;
-  }
-
-  const proofUrl = proofInput.value.trim();
-
-  if (!proofUrl) {
-    statusText.textContent = "Please enter your proof link.";
-    return;
-  }
-
-  try {
-    const parsedUrl = new URL(proofUrl);
-
-    if (!["http:", "https:"].includes(parsedUrl.protocol)) {
-      throw new Error("Invalid link");
-    }
-  } catch {
-    statusText.textContent = "Enter a valid link beginning with https://";
-    return;
-  }
-
-  submitButton.disabled = true;
-  statusText.textContent = "Submitting your proof...";
-
-  const { error } = await client
-    .from("task_submissions")
-    .insert({
-      task_id: taskId,
-      member_id: currentUser.id,
-      proof_url: proofUrl,
-      status: "pending"
-    });
-
-  submitButton.disabled = false;
-
-  if (error) {
-    statusText.textContent = "Submission failed: " + error.message;
-    return;
-  }
-
-  proofInput.value = "";
-  statusText.textContent =
-    "Your submission has been received and is awaiting review.";
-}
 
 async function loadTasks() {
   const taskList = document.getElementById("taskList");
@@ -272,8 +261,8 @@ async function loadTasks() {
     reward.textContent =
       "Listed reward: UGX " + Number(task.reward_amount).toLocaleString();
 
-    const proofLabel = document.createElement("p");
-    proofLabel.textContent = "Submit your task proof link:";
+    const label = document.createElement("p");
+    label.textContent = "Submit your task proof link:";
 
     const proofInput = document.createElement("input");
     proofInput.type = "url";
@@ -283,27 +272,203 @@ async function loadTasks() {
     submitButton.textContent = "Submit Completed Task";
 
     const statusText = document.createElement("p");
-    statusText.className = "taskMessage muted";
+    statusText.className = "muted";
 
     submitButton.onclick = () =>
       submitTask(task.id, proofInput, statusText, submitButton);
 
     card.append(
-      title,
-      description,
-      category,
-      reward,
-      proofLabel,
-      proofInput,
-      submitButton,
-      statusText
+      title, description, category, reward,
+      label, proofInput, submitButton, statusText
     );
 
     taskList.appendChild(card);
   });
 }
 
+async function submitTask(taskId, proofInput, statusText, submitButton) {
+  if (!currentUser) {
+    statusText.textContent = "Please log in again.";
+    return;
+  }
+
+  const proofUrl = proofInput.value.trim();
+
+  try {
+    const parsed = new URL(proofUrl);
+    if (!["http:", "https:"].includes(parsed.protocol)) {
+      throw new Error("Invalid URL");
+    }
+  } catch {
+    statusText.textContent = "Enter a valid link beginning with https://";
+    return;
+  }
+
+  submitButton.disabled = true;
+  statusText.textContent = "Submitting proof...";
+
+  const { error } = await client
+    .from("task_submissions")
+    .insert({
+      task_id: taskId,
+      member_id: currentUser.id,
+      proof_url: proofUrl,
+      status: "pending"
+    });
+
+  submitButton.disabled = false;
+
+  if (error) {
+    statusText.textContent = "Submission failed: " + error.message;
+    return;
+  }
+
+  proofInput.value = "";
+  statusText.textContent = "Submission received. Awaiting review.";
+  loadMySubmissions();
+}
+
+async function loadMySubmissions() {
+  const container = document.getElementById("mySubmissionList");
+  container.textContent = "Loading your submissions...";
+
+  const { data, error } = await client
+    .from("task_submissions")
+    .select("id,task_id,proof_url,status,created_at")
+    .eq("member_id", currentUser.id)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    container.textContent = "Could not load submissions: " + error.message;
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    container.textContent = "You have not submitted any tasks yet.";
+    return;
+  }
+
+  container.replaceChildren();
+
+  data.forEach(item => {
+    const card = document.createElement("div");
+    card.className = "task";
+
+    const task = document.createElement("p");
+    task.textContent = "Task ID: " + item.task_id;
+
+    const status = document.createElement("p");
+    status.className = "status";
+    status.textContent = "Status: " + item.status.toUpperCase();
+
+    const proof = document.createElement("a");
+    proof.href = item.proof_url;
+    proof.target = "_blank";
+    proof.rel = "noopener noreferrer";
+    proof.textContent = "View submitted proof";
+
+    card.append(task, status, proof);
+    container.appendChild(card);
+  });
+}
+
+async function loadSubmissions() {
+  if (!isAdmin) return;
+
+  const container = document.getElementById("submissionList");
+  container.textContent = "Loading submissions...";
+
+  const { data, error } = await client
+    .from("task_submissions")
+    .select("id,task_id,member_id,proof_url,status,created_at")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    container.textContent = "Could not load submissions: " + error.message;
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    container.textContent = "No member submissions yet.";
+    return;
+  }
+
+  container.replaceChildren();
+
+  data.forEach(item => {
+    const card = document.createElement("div");
+    card.className = "task";
+
+    const heading = document.createElement("h3");
+    heading.textContent = "Task submission";
+
+    const task = document.createElement("p");
+    task.textContent = "Task ID: " + item.task_id;
+
+    const member = document.createElement("p");
+    member.textContent = "Member ID: " + item.member_id;
+
+    const status = document.createElement("p");
+    status.className = "status";
+    status.textContent = "Status: " + item.status.toUpperCase();
+
+    const proof = document.createElement("a");
+    proof.href = item.proof_url;
+    proof.target = "_blank";
+    proof.rel = "noopener noreferrer";
+    proof.textContent = "Open submitted proof";
+
+    card.append(heading, task, member, status, proof);
+
+    if (item.status === "pending") {
+      const approve = document.createElement("button");
+      approve.textContent = "Approve Submission";
+      approve.onclick = () => updateSubmission(item.id, "approved", approve);
+
+      const reject = document.createElement("button");
+      reject.textContent = "Reject Submission";
+      reject.className = "reject";
+      reject.onclick = () => updateSubmission(item.id, "rejected", reject);
+
+      card.append(approve, reject);
+    }
+
+    container.appendChild(card);
+  });
+}
+
+async function updateSubmission(id, newStatus, button) {
+  if (!isAdmin) {
+    alert("Administrator access required.");
+    return;
+  }
+
+  const confirmation = confirm(
+    "Are you sure you want to mark this submission as " + newStatus + "?"
+  );
+
+  if (!confirmation) return;
+
+  button.disabled = true;
+
+  const { error } = await client
+    .from("task_submissions")
+    .update({ status: newStatus })
+    .eq("id", id);
+
+  if (error) {
+    button.disabled = false;
+    alert("Update failed: " + error.message);
+    return;
+  }
+
+  await loadSubmissions();
+  await loadMySubmissions();
+  alert("Submission marked as " + newStatus + ".");
+}
+
 document.getElementById("refreshTasks").onclick = loadTasks;
+document.getElementById("refreshSubmissions").onclick = loadSubmissions;
 
 document.getElementById("logoutBtn").onclick = async () => {
   const { error } = await client.auth.signOut();
@@ -327,9 +492,9 @@ async function restoreSession() {
   if (data.session) {
     try {
       await saveProfile(data.session.user);
-      showDashboard(data.session.user);
-    } catch (profileError) {
-      message.textContent = "Profile error: " + profileError.message;
+      await showDashboard(data.session.user);
+    } catch (e) {
+      message.textContent = "Profile error: " + e.message;
     }
   }
 }
