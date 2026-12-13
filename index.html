@@ -4,79 +4,69 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CHUTTY | Earn. Refer. Grow.</title>
+<title>CHUTTY - Earn. Refer. Grow.</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-*{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#f2f6f4;color:#172b25}
-header{background:#075c43;color:white;padding:25px;text-align:center}
-header h1{margin:0;font-size:32px}
-header p{margin:7px 0 0}
-main{max-width:480px;margin:30px auto;padding:20px}
-.card{background:white;padding:24px;border-radius:14px;box-shadow:0 4px 18px #0001;margin-bottom:18px}
-h2{margin-top:0;color:#075c43}
-input{width:100%;padding:13px;margin:8px 0;border:1px solid #ccd8d2;border-radius:7px;font-size:16px}
-button{width:100%;padding:14px;margin-top:10px;border:0;border-radius:7px;background:#087b55;color:white;font-size:16px;font-weight:bold}
-button.secondary{background:#263c34}
-.small{text-align:center;font-size:14px;margin-top:15px}
-.small a{color:#087b55;cursor:pointer;font-weight:bold}
-#dashboard{display:none}
-#message{font-size:14px;line-height:1.5;margin-top:12px}
-footer{text-align:center;padding:20px;color:#68766f;font-size:13px}
+body{margin:0;font-family:Arial;background:#f3f6fa;color:#17233b}
+header{background:#102b50;color:white;padding:22px;text-align:center}
+main{max-width:650px;margin:25px auto;padding:18px}
+.card{background:white;padding:22px;margin-bottom:18px;border-radius:12px;box-shadow:0 2px 10px #0001}
+input,button{box-sizing:border-box;width:100%;padding:13px;margin:8px 0;border-radius:7px;font-size:16px}
+input{border:1px solid #ccc}
+button{background:#087b58;color:white;border:0;font-weight:bold}
+button.secondary{background:#102b50}
+.task{border:1px solid #ddd;padding:14px;margin:12px 0;border-radius:9px}
+.muted{color:#65738a;font-size:14px}
+.hidden{display:none}
+#message{white-space:pre-wrap;color:#b42318}
 </style>
 </head>
 <body>
+
 <header>
 <h1>CHUTTY</h1>
 <p>Earn. Refer. Grow.</p>
 </header>
 
 <main>
-<section class="card" id="auth">
-<h2 id="formTitle">Create your account</h2>
+<div id="auth" class="card">
+<h2>Member Login</h2>
+<input id="email" type="email" placeholder="Email address">
+<input id="password" type="password" placeholder="Password">
+<input id="fullname" placeholder="Full name (for registration)" class="hidden">
 
-<form id="signupForm">
-<input id="fullName" type="text" placeholder="Your full name" required>
-<input id="email" type="email" placeholder="Email address" required>
-<input id="password" type="password" placeholder="Create password (at least 6 characters)" minlength="6" required>
-<button type="submit" id="signupButton">Register</button>
-</form>
-
-<form id="loginForm" style="display:none">
-<input id="loginEmail" type="email" placeholder="Email address" required>
-<input id="loginPassword" type="password" placeholder="Password" required>
-<button type="submit" id="loginButton">Login</button>
-</form>
-
-<p class="small" id="switchText">
-Already registered? <a href="#" id="switchLink">Login here</a>
-</p>
+<button id="loginBtn">Login</button>
+<button id="registerBtn" class="secondary">Register</button>
 <p id="message"></p>
-</section>
+</div>
 
-<section class="card" id="dashboard">
+<div id="dashboard" class="hidden">
+<div class="card">
 <h2>Welcome to CHUTTY!</h2>
-<p id="memberName"></p>
-<p id="memberEmail"></p>
-<p id="memberId"></p>
-
-<h3>My Member Dashboard</h3>
+<p>Member name: <strong id="memberName"></strong></p>
+<p>Email: <span id="memberEmail"></span></p>
+<p class="muted">Member ID: <span id="memberId"></span></p>
+<h2>My Member Dashboard</h2>
 <p>Your personal CHUTTY account is active.</p>
+<p>Registration fee: UGX 5,000</p>
+</div>
 
-<h3>Member services</h3>
-<p>Online tasks: Coming soon</p>
+<div class="card">
+<h2>Available Online Tasks</h2>
+<p class="muted">Tasks currently available to members.</p>
+<button id="refreshTasks" class="secondary">Refresh Tasks</button>
+<div id="taskList">Loading tasks...</div>
+</div>
+
+<div class="card">
+<h2>Member Services</h2>
 <p>Referral programme: Coming soon</p>
 <p>Wallet and withdrawals: Coming soon</p>
-
-<p><strong>Registration fee:</strong> UGX 5,000</p>
-
-<p>Rewards will only be offered when supported by verified advertising revenue and published conditions.</p>
-
-<button class="secondary" id="logout">Logout</button>
-</section>
+<p class="muted">Rewards depend on verified advertising revenue and published conditions.</p>
+<button id="logoutBtn">Logout</button>
+</div>
+</div>
 </main>
-
-<footer>CHUTTY — Earn. Refer. Grow.</footer>
 
 <script>
 const SUPABASE_URL = "https://njgwibxoklqhrjiioixy.supabase.co";
@@ -87,183 +77,176 @@ const client = window.supabase.createClient(
   SUPABASE_KEY
 );
 
-const authBox = document.getElementById("auth");
+const auth = document.getElementById("auth");
 const dashboard = document.getElementById("dashboard");
 const message = document.getElementById("message");
-const signupForm = document.getElementById("signupForm");
-const loginForm = document.getElementById("loginForm");
-
-function showMessage(text) {
-  message.textContent = text;
-}
-
-function showDashboard(user, fullName = "") {
-  authBox.style.display = "none";
-  dashboard.style.display = "block";
-
-  document.getElementById("memberName").textContent =
-    "Member name: " + (fullName || user.user_metadata?.full_name || "CHUTTY Member");
-
-  document.getElementById("memberEmail").textContent =
-    "Email: " + user.email;
-
-  document.getElementById("memberId").textContent =
-    "Member ID: " + user.id;
-}
 
 function showAuth() {
-  dashboard.style.display = "none";
-  authBox.style.display = "block";
-  signupForm.reset();
-  loginForm.reset();
+  auth.classList.remove("hidden");
+  dashboard.classList.add("hidden");
 }
 
-function switchForms(event) {
-  event.preventDefault();
+function showDashboard(user) {
+  auth.classList.add("hidden");
+  dashboard.classList.remove("hidden");
 
-  const registering = signupForm.style.display !== "none";
+  const name =
+    user.user_metadata?.full_name ||
+    user.email.split("@")[0];
 
-  signupForm.style.display = registering ? "none" : "block";
-  loginForm.style.display = registering ? "block" : "none";
+  document.getElementById("memberName").textContent = name;
+  document.getElementById("memberEmail").textContent = user.email;
+  document.getElementById("memberId").textContent = user.id;
 
-  document.getElementById("formTitle").textContent =
-    registering ? "Member Login" : "Create your account";
-
-  document.getElementById("switchText").innerHTML =
-    registering
-      ? 'New to CHUTTY? <a href="#" id="switchLink">Register here</a>'
-      : 'Already registered? <a href="#" id="switchLink">Login here</a>';
-
-  document.getElementById("switchLink")
-    .addEventListener("click", switchForms);
-
-  showMessage("");
+  loadTasks();
 }
 
-document.getElementById("switchLink")
-  .addEventListener("click", switchForms);
+async function saveProfile(user) {
+  const fullName =
+    user.user_metadata?.full_name ||
+    user.email.split("@")[0];
 
-// MEMBER REGISTRATION
-signupForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
+  const { error } = await client
+    .from("profiles")
+    .upsert({
+      id: user.id,
+      full_name: fullName
+    }, { onConflict: "id" });
 
-  const button = document.getElementById("signupButton");
-  button.disabled = true;
-  showMessage("Creating your CHUTTY account...");
+  if (error) throw error;
+}
 
-  const fullName = document.getElementById("fullName").value.trim();
+document.getElementById("registerBtn").onclick = async () => {
+  message.textContent = "";
+
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+  const fullName = document.getElementById("fullname").value.trim();
+
+  if (!email || !password || !fullName) {
+    document.getElementById("fullname").classList.remove("hidden");
+    message.textContent = "Enter your full name, email and password.";
+    return;
+  }
+
+  const { data, error } = await client.auth.signUp({
+    email,
+    password,
+    options: {
+      data: { full_name: fullName }
+    }
+  });
+
+  if (error) {
+    message.textContent = error.message;
+    return;
+  }
+
+  message.textContent = data.session
+    ? "Registration successful. You can now log in."
+    : "Registration received. Check your email to confirm your account, then log in.";
+};
+
+document.getElementById("loginBtn").onclick = async () => {
+  message.textContent = "Logging in...";
+
   const email = document.getElementById("email").value.trim();
   const password = document.getElementById("password").value;
 
-  try {
-    const { data, error } = await client.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { full_name: fullName },
-        emailRedirectTo: "https://chutty-website.vercel.app"
-      }
-    });
+  const { data, error } = await client.auth.signInWithPassword({
+    email,
+    password
+  });
 
-    if (error) throw error;
-
-    const user = data.user;
-
-    if (!user) throw new Error("Account creation could not be verified.");
-
-    if (data.session) {
-      const { error: profileError } = await client
-        .from("profiles")
-        .upsert({
-          id: user.id,
-          full_name: fullName
-        }, { onConflict: "id" });
-
-      if (profileError) throw profileError;
-
-      showDashboard(user, fullName);
-    } else {
-      showMessage(
-        "Account created! Please confirm your email, then return here and log in. Your profile will be saved after your first login."
-      );
-    }
-  } catch (error) {
-    showMessage(error.message);
-  } finally {
-    button.disabled = false;
+  if (error) {
+    message.textContent = error.message;
+    return;
   }
-});
-
-// MEMBER LOGIN
-loginForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-
-  const button = document.getElementById("loginButton");
-  button.disabled = true;
-  showMessage("Logging in...");
-
-  const email = document.getElementById("loginEmail").value.trim();
-  const password = document.getElementById("loginPassword").value;
 
   try {
-    const { data, error } = await client.auth.signInWithPassword({
-      email,
-      password
-    });
-
-    if (error) throw error;
-
-    const user = data.user;
-    const fullName = user.user_metadata?.full_name || "CHUTTY Member";
-
-    const { error: profileError } = await client
-      .from("profiles")
-      .upsert({
-        id: user.id,
-        full_name: fullName
-      }, { onConflict: "id" });
-
-    if (profileError) throw profileError;
-
-    showDashboard(user, fullName);
-  } catch (error) {
-    showMessage(error.message);
-  } finally {
-    button.disabled = false;
+    await saveProfile(data.user);
+    showDashboard(data.user);
+  } catch (profileError) {
+    message.textContent = "Profile error: " + profileError.message;
   }
-});
+};
 
-// LOGOUT
-document.getElementById("logout").addEventListener("click", async () => {
+async function loadTasks() {
+  const taskList = document.getElementById("taskList");
+  taskList.textContent = "Loading tasks...";
+
+  const { data, error } = await client
+    .from("tasks")
+    .select("id,title,description,category,reward_amount,created_at")
+    .eq("status", "active")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    taskList.textContent = "Could not load tasks: " + error.message;
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    taskList.textContent = "No active tasks available right now.";
+    return;
+  }
+
+  taskList.replaceChildren();
+
+  data.forEach(task => {
+    const card = document.createElement("div");
+    card.className = "task";
+
+    const title = document.createElement("h3");
+    title.textContent = task.title;
+
+    const description = document.createElement("p");
+    description.textContent = task.description;
+
+    const category = document.createElement("p");
+    category.textContent = "Category: " + task.category;
+
+    const reward = document.createElement("p");
+    reward.textContent =
+      "Listed reward: UGX " + Number(task.reward_amount).toLocaleString();
+
+    card.append(title, description, category, reward);
+    taskList.appendChild(card);
+  });
+}
+
+document.getElementById("refreshTasks").onclick = loadTasks;
+
+document.getElementById("logoutBtn").onclick = async () => {
   const { error } = await client.auth.signOut();
 
   if (error) {
-    showMessage(error.message);
+    alert(error.message);
     return;
   }
 
   showAuth();
-  showMessage("You have safely logged out.");
-});
+};
 
-// RESTORE EXISTING LOGIN SESSION
-async function checkSession() {
+async function restoreSession() {
   const { data, error } = await client.auth.getSession();
 
   if (error) {
-    showMessage(error.message);
+    message.textContent = error.message;
     return;
   }
 
   if (data.session) {
-    const user = data.session.user;
-    const fullName = user.user_metadata?.full_name || "CHUTTY Member";
-
-    showDashboard(user, fullName);
+    try {
+      await saveProfile(data.session.user);
+      showDashboard(data.session.user);
+    } catch (profileError) {
+      message.textContent = "Profile error: " + profileError.message;
+    }
   }
 }
 
-checkSession();
+restoreSession();
 </script>
 </body>
 </html>
