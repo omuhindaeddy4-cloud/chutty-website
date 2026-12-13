@@ -30,41 +30,62 @@ footer{text-align:center;padding:20px;color:#68766f;font-size:13px}
 <h1>CHUTTY</h1>
 <p>Earn. Refer. Grow.</p>
 </header>
+
 <main>
 <section class="card" id="auth">
 <h2 id="formTitle">Create your account</h2>
+
 <form id="signupForm">
 <input id="fullName" type="text" placeholder="Your full name" required>
 <input id="email" type="email" placeholder="Email address" required>
 <input id="password" type="password" placeholder="Create password (at least 6 characters)" minlength="6" required>
-<button type="submit">Register</button>
+<button type="submit" id="signupButton">Register</button>
 </form>
+
 <form id="loginForm" style="display:none">
 <input id="loginEmail" type="email" placeholder="Email address" required>
 <input id="loginPassword" type="password" placeholder="Password" required>
-<button type="submit">Login</button>
+<button type="submit" id="loginButton">Login</button>
 </form>
-<p class="small" id="switchText">Already registered? <a id="switchLink">Login here</a></p>
+
+<p class="small" id="switchText">
+Already registered? <a href="#" id="switchLink">Login here</a>
+</p>
 <p id="message"></p>
 </section>
+
 <section class="card" id="dashboard">
 <h2>Welcome to CHUTTY!</h2>
+<p id="memberName"></p>
 <p id="memberEmail"></p>
-<p>Your member dashboard is ready for the next setup stage.</p>
+<p id="memberId"></p>
+
+<h3>My Member Dashboard</h3>
+<p>Your personal CHUTTY account is active.</p>
+
 <h3>Member services</h3>
 <p>Online tasks: Coming soon</p>
 <p>Referral programme: Coming soon</p>
 <p>Wallet and withdrawals: Coming soon</p>
+
 <p><strong>Registration fee:</strong> UGX 5,000</p>
+
 <p>Rewards will only be offered when supported by verified advertising revenue and published conditions.</p>
+
 <button class="secondary" id="logout">Logout</button>
 </section>
 </main>
+
 <footer>CHUTTY — Earn. Refer. Grow.</footer>
+
 <script>
 const SUPABASE_URL = "https://njgwibxoklqhrjiioixy.supabase.co";
 const SUPABASE_KEY = "sb_publishable_VEOGA7BC4F38KQn2UjxBdA_1gnONqtF";
-const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const client = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
 
 const authBox = document.getElementById("auth");
 const dashboard = document.getElementById("dashboard");
@@ -75,73 +96,174 @@ const loginForm = document.getElementById("loginForm");
 function showMessage(text) {
   message.textContent = text;
 }
-function showDashboard(user) {
+
+function showDashboard(user, fullName = "") {
   authBox.style.display = "none";
   dashboard.style.display = "block";
-  document.getElementById("memberEmail").textContent = "Signed in as: " + user.email;
+
+  document.getElementById("memberName").textContent =
+    "Member name: " + (fullName || user.user_metadata?.full_name || "CHUTTY Member");
+
+  document.getElementById("memberEmail").textContent =
+    "Email: " + user.email;
+
+  document.getElementById("memberId").textContent =
+    "Member ID: " + user.id;
 }
+
 function showAuth() {
   dashboard.style.display = "none";
   authBox.style.display = "block";
+  signupForm.reset();
+  loginForm.reset();
 }
 
-function switchForms() {
+function switchForms(event) {
+  event.preventDefault();
+
   const registering = signupForm.style.display !== "none";
+
   signupForm.style.display = registering ? "none" : "block";
   loginForm.style.display = registering ? "block" : "none";
-  document.getElementById("formTitle").textContent = registering ? "Member Login" : "Create your account";
-  document.getElementById("switchText").innerHTML = registering
-    ? 'New to CHUTTY? <a id="switchLink">Register here</a>'
-    : 'Already registered? <a id="switchLink">Login here</a>';
-  document.getElementById("switchLink").addEventListener("click", switchForms);
+
+  document.getElementById("formTitle").textContent =
+    registering ? "Member Login" : "Create your account";
+
+  document.getElementById("switchText").innerHTML =
+    registering
+      ? 'New to CHUTTY? <a href="#" id="switchLink">Register here</a>'
+      : 'Already registered? <a href="#" id="switchLink">Login here</a>';
+
+  document.getElementById("switchLink")
+    .addEventListener("click", switchForms);
+
   showMessage("");
 }
-document.getElementById("switchLink").addEventListener("click", switchForms);
 
+document.getElementById("switchLink")
+  .addEventListener("click", switchForms);
+
+// MEMBER REGISTRATION
 signupForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  showMessage("Creating your account...");
+
+  const button = document.getElementById("signupButton");
+  button.disabled = true;
+  showMessage("Creating your CHUTTY account...");
+
   const fullName = document.getElementById("fullName").value.trim();
   const email = document.getElementById("email").value.trim();
   const password = document.getElementById("password").value;
-  const { data, error } = await client.auth.signUp({
-    email,
-    password,
-    options: {
-      data: { full_name: fullName },
-      emailRedirectTo: "https://chutty-website.vercel.app"
+
+  try {
+    const { data, error } = await client.auth.signUp({
+      email,
+      password,
+      options: {
+        data: { full_name: fullName },
+        emailRedirectTo: "https://chutty-website.vercel.app"
+      }
+    });
+
+    if (error) throw error;
+
+    const user = data.user;
+
+    if (!user) throw new Error("Account creation could not be verified.");
+
+    if (data.session) {
+      const { error: profileError } = await client
+        .from("profiles")
+        .upsert({
+          id: user.id,
+          full_name: fullName
+        }, { onConflict: "id" });
+
+      if (profileError) throw profileError;
+
+      showDashboard(user, fullName);
+    } else {
+      showMessage(
+        "Account created! Please confirm your email, then return here and log in. Your profile will be saved after your first login."
+      );
     }
-  });
-  if (error) {
+  } catch (error) {
     showMessage(error.message);
-  } else if (data.session) {
-    showDashboard(data.user);
-  } else {
-    showMessage("Registration received! Check your email and confirm your account before logging in.");
+  } finally {
+    button.disabled = false;
   }
 });
 
+// MEMBER LOGIN
 loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+
+  const button = document.getElementById("loginButton");
+  button.disabled = true;
   showMessage("Logging in...");
+
   const email = document.getElementById("loginEmail").value.trim();
   const password = document.getElementById("loginPassword").value;
-  const { data, error } = await client.auth.signInWithPassword({ email, password });
-  if (error) {
+
+  try {
+    const { data, error } = await client.auth.signInWithPassword({
+      email,
+      password
+    });
+
+    if (error) throw error;
+
+    const user = data.user;
+    const fullName = user.user_metadata?.full_name || "CHUTTY Member";
+
+    const { error: profileError } = await client
+      .from("profiles")
+      .upsert({
+        id: user.id,
+        full_name: fullName
+      }, { onConflict: "id" });
+
+    if (profileError) throw profileError;
+
+    showDashboard(user, fullName);
+  } catch (error) {
     showMessage(error.message);
-  } else {
-    showDashboard(data.user);
+  } finally {
+    button.disabled = false;
   }
 });
 
+// LOGOUT
 document.getElementById("logout").addEventListener("click", async () => {
-  await client.auth.signOut();
+  const { error } = await client.auth.signOut();
+
+  if (error) {
+    showMessage(error.message);
+    return;
+  }
+
   showAuth();
+  showMessage("You have safely logged out.");
 });
 
-client.auth.getSession().then(({ data }) => {
-  if (data.session) showDashboard(data.session.user);
-});
+// RESTORE EXISTING LOGIN SESSION
+async function checkSession() {
+  const { data, error } = await client.auth.getSession();
+
+  if (error) {
+    showMessage(error.message);
+    return;
+  }
+
+  if (data.session) {
+    const user = data.session.user;
+    const fullName = user.user_metadata?.full_name || "CHUTTY Member";
+
+    showDashboard(user, fullName);
+  }
+}
+
+checkSession();
 </script>
 </body>
 </html>
