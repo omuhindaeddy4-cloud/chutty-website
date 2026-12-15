@@ -33,29 +33,6 @@ button:disabled{opacity:.6}
 </header>
 <main>
 
-<!-- PUBLIC PARTNER TASK REQUEST FORM -->
-<div class="card" id="partnerRequestCard">
-<h2>Partner With CHUTTY</h2>
-<p>Are you a company or advertiser looking for people to complete a campaign or online task? Send CHUTTY your request below. You do not need a member account.</p>
-<p class="muted">Submitting a request does not guarantee publication or member rewards. PURRY will review the request and agree written terms with you. For pay-after-completion campaigns, company payment must be received and verified before member rewards are released.</p>
-<form id="partnerRequestForm">
-<input id="partnerCompany" placeholder="Company / business name" required>
-<input id="partnerContact" placeholder="Contact person's name" required>
-<input id="partnerEmail" type="email" placeholder="Email address" required>
-<input id="partnerPhone" type="tel" placeholder="Phone number" required>
-<input id="partnerTitle" placeholder="Task or campaign title" required>
-<textarea id="partnerDescription" placeholder="Describe the task or campaign" required></textarea>
-<input id="partnerPeople" type="number" min="1" placeholder="Number of people needed (optional)">
-<input id="partnerBudget" type="number" min="0" step="1" placeholder="Proposed total budget in UGX (optional)">
-<label for="partnerDeadline">Preferred deadline (optional)</label>
-<input id="partnerDeadline" type="date">
-<textarea id="partnerProof" placeholder="How should members prove completion? (optional)"></textarea>
-<label><input id="partnerAgree" type="checkbox" style="width:auto" required> I understand that this is a request for review, not a guaranteed campaign or guaranteed payment.</label>
-<button id="partnerSubmit" type="submit">Submit Partner Request</button>
-<p id="partnerMessage" class="muted" aria-live="polite"></p>
-</form>
-</div>
-
 <div id="auth" class="card">
 <h2>Member Login</h2>
 <input id="email" type="email" placeholder="Email address">
@@ -118,13 +95,6 @@ Recipient name: Businge
 <div id="paymentReviewList">Loading payments...</div>
 </div>
 
-<div id="partnerAdminPanel" class="card hidden">
-<h2>Partner Campaign Requests</h2>
-<p class="muted">Review requests, contact the company, and agree written terms before changing a request's status. Status changes do not create tasks or verify company payment.</p>
-<button id="refreshPartnerRequests" class="secondary">Refresh Partner Requests</button>
-<div id="partnerReviewList">Loading partner requests...</div>
-</div>
-
 <div id="memberServices" class="hidden">
 <div class="card">
 <h2>Available Online Tasks</h2>
@@ -170,7 +140,6 @@ async function checkAdmin(){
  document.getElementById("adminBadge").classList.toggle("hidden",!isAdmin);
  document.getElementById("adminPanel").classList.toggle("hidden",!isAdmin);
  document.getElementById("paymentAdminPanel").classList.toggle("hidden",!isAdmin);
- document.getElementById("partnerAdminPanel").classList.toggle("hidden",!isAdmin);
 }
 async function saveProfile(user){
  const fullName=user.user_metadata?.full_name || user.email.split("@")[0];
@@ -190,7 +159,7 @@ async function showDashboard(user){
   document.getElementById("paymentPanel").classList.add("hidden");
   document.getElementById("memberLocked").classList.add("hidden");
   document.getElementById("memberServices").classList.remove("hidden");
-  loadTasks(); loadMySubmissions(); loadSubmissions(); loadPayments(); loadPartnerRequests();
+  loadTasks(); loadMySubmissions(); loadSubmissions(); loadPayments();
   return;
  }
  await checkPaymentStatus();
@@ -356,69 +325,9 @@ async function updateSubmission(id,newStatus,button){
  await loadSubmissions();await loadMySubmissions();alert("Submission marked as "+newStatus+".");
 }
 
-/* PARTNER REQUEST FORM: public insert only; no public access to read or edit requests */
-document.getElementById("partnerRequestForm").addEventListener("submit",async(event)=>{
- event.preventDefault();
- const button=document.getElementById("partnerSubmit"), output=document.getElementById("partnerMessage");
- if(!document.getElementById("partnerAgree").checked){output.textContent="Please confirm the acknowledgement.";return;}
- const peopleValue=document.getElementById("partnerPeople").value;
- const budgetValue=document.getElementById("partnerBudget").value;
- const request={
-  company_name:document.getElementById("partnerCompany").value.trim(),
-  contact_name:document.getElementById("partnerContact").value.trim(),
-  email:document.getElementById("partnerEmail").value.trim(),
-  phone:document.getElementById("partnerPhone").value.trim(),
-  task_title:document.getElementById("partnerTitle").value.trim(),
-  description:document.getElementById("partnerDescription").value.trim(),
-  people_needed:peopleValue?Number(peopleValue):null,
-  proposed_budget:budgetValue?Number(budgetValue):null,
-  deadline:document.getElementById("partnerDeadline").value||null,
-  proof_requirements:document.getElementById("partnerProof").value.trim()||null,
-  status:"submitted"
- };
- if(Object.values(request).some(v=>typeof v==="string" && !v && ["company_name","contact_name","email","phone","task_title","description"].includes(Object.keys(request).find(k=>request[k]===v)))){output.textContent="Please complete all required fields.";return;}
- button.disabled=true;output.textContent="Sending your request...";
- const {error}=await client.from("partner_task_requests").insert(request);
- button.disabled=false;
- if(error){output.textContent="Could not submit request: "+error.message;return;}
- document.getElementById("partnerRequestForm").reset();
- output.textContent="Your partner request has been received. CHUTTY will review it and contact you. Submission does not guarantee campaign approval or payment.";
-});
-
-const partnerStatuses=["submitted","under_review","approved_for_campaign","in_progress","completed","invoiced","paid","declined"];
-async function loadPartnerRequests(){
- if(!isAdmin)return;
- const container=document.getElementById("partnerReviewList");container.textContent="Loading partner requests...";
- const {data,error}=await client.from("partner_task_requests").select("id,company_name,contact_name,email,phone,task_title,description,people_needed,proposed_budget,deadline,proof_requirements,status,created_at").order("created_at",{ascending:false});
- if(error){container.textContent="Could not load partner requests: "+error.message;return;}
- if(!data?.length){container.textContent="No partner requests received yet.";return;}
- container.replaceChildren();
- data.forEach(item=>{
-  const card=document.createElement("div");card.className="task";
-  const heading=document.createElement("h3");heading.textContent=item.task_title;
-  const details=document.createElement("p");
-  details.textContent="Company: "+item.company_name+"\nContact: "+item.contact_name+"\nEmail: "+item.email+"\nPhone: "+item.phone+"\nPeople needed: "+(item.people_needed??"Not specified")+"\nProposed budget: "+(item.proposed_budget==null?"Not specified":"UGX "+Number(item.proposed_budget).toLocaleString())+"\nDeadline: "+(item.deadline||"Not specified")+"\nStatus: "+item.status+"\n\nDescription: "+item.description+"\n\nProof requirements: "+(item.proof_requirements||"Not specified");
-  const select=document.createElement("select");
-  partnerStatuses.forEach(s=>{const option=document.createElement("option");option.value=s;option.textContent=s.replaceAll("_"," ");select.appendChild(option);});
-  select.value=item.status;
-  const save=document.createElement("button");save.textContent="Update Request Status";
-  save.onclick=()=>updatePartnerStatus(item.id,select.value,save);
-  card.append(heading,details,select,save);container.appendChild(card);
- });
-}
-async function updatePartnerStatus(id,newStatus,button){
- if(!isAdmin || !partnerStatuses.includes(newStatus))return;
- if(!confirm("Update this partner request to '"+newStatus+"'? This does not create a member task or confirm that the company has paid."))return;
- button.disabled=true;
- const {error}=await client.from("partner_task_requests").update({status:newStatus,reviewed_by:currentUser.id,updated_at:new Date().toISOString()}).eq("id",id);
- if(error){button.disabled=false;alert("Could not update request: "+error.message);return;}
- await loadPartnerRequests();alert("Partner request status updated.");
-}
-
 document.getElementById("refreshTasks").onclick=loadTasks;
 document.getElementById("refreshSubmissions").onclick=loadSubmissions;
 document.getElementById("refreshPayments").onclick=loadPayments;
-document.getElementById("refreshPartnerRequests").onclick=loadPartnerRequests;
 document.getElementById("logoutBtn").onclick=async()=>{
  const {error}=await client.auth.signOut();if(error){alert(error.message);return;}showAuth();
 };
@@ -430,4 +339,4 @@ async function restoreSession(){
 restoreSession();
 </script>
 </body>
- </html>
+</html>
