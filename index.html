@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -11,8 +10,9 @@ body{margin:0;font-family:Arial;background:#f3f6fa;color:#17233b}
 header{background:#102b50;color:white;padding:22px;text-align:center}
 main{max-width:700px;margin:25px auto;padding:18px}
 .card{background:white;padding:22px;margin-bottom:18px;border-radius:12px;box-shadow:0 2px 10px #0001}
-input,select,button{box-sizing:border-box;width:100%;padding:13px;margin:8px 0;border-radius:7px;font-size:16px}
-input,select{border:1px solid #ccc;background:white}
+input,select,button,textarea{box-sizing:border-box;width:100%;padding:13px;margin:8px 0;border-radius:7px;font-size:16px}
+input,select,textarea{border:1px solid #ccc;background:white}
+textarea{min-height:90px;font-family:Arial}
 button{background:#087b58;color:white;border:0;font-weight:bold;cursor:pointer}
 button.secondary{background:#102b50}
 button.reject{background:#b42318}
@@ -27,13 +27,34 @@ button:disabled{opacity:.6}
 </style>
 </head>
 <body>
-
 <header>
 <h1>CHUTTY</h1>
 <p>Earn. Refer. Grow.</p>
 </header>
-
 <main>
+
+<!-- PUBLIC PARTNER TASK REQUEST FORM -->
+<div class="card" id="partnerRequestCard">
+<h2>Partner With CHUTTY</h2>
+<p>Are you a company or advertiser looking for people to complete a campaign or online task? Send CHUTTY your request below. You do not need a member account.</p>
+<p class="muted">Submitting a request does not guarantee publication or member rewards. PURRY will review the request and agree written terms with you. For pay-after-completion campaigns, company payment must be received and verified before member rewards are released.</p>
+<form id="partnerRequestForm">
+<input id="partnerCompany" placeholder="Company / business name" required>
+<input id="partnerContact" placeholder="Contact person's name" required>
+<input id="partnerEmail" type="email" placeholder="Email address" required>
+<input id="partnerPhone" type="tel" placeholder="Phone number" required>
+<input id="partnerTitle" placeholder="Task or campaign title" required>
+<textarea id="partnerDescription" placeholder="Describe the task or campaign" required></textarea>
+<input id="partnerPeople" type="number" min="1" placeholder="Number of people needed (optional)">
+<input id="partnerBudget" type="number" min="0" step="1" placeholder="Proposed total budget in UGX (optional)">
+<label for="partnerDeadline">Preferred deadline (optional)</label>
+<input id="partnerDeadline" type="date">
+<textarea id="partnerProof" placeholder="How should members prove completion? (optional)"></textarea>
+<label><input id="partnerAgree" type="checkbox" style="width:auto" required> I understand that this is a request for review, not a guaranteed campaign or guaranteed payment.</label>
+<button id="partnerSubmit" type="submit">Submit Partner Request</button>
+<p id="partnerMessage" class="muted" aria-live="polite"></p>
+</form>
+</div>
 
 <div id="auth" class="card">
 <h2>Member Login</h2>
@@ -47,7 +68,6 @@ button:disabled{opacity:.6}
 </div>
 
 <div id="dashboard" class="hidden">
-
 <div class="card">
 <h2>Welcome to CHUTTY!</h2>
 <p>Member name: <strong id="memberName"></strong></p>
@@ -62,26 +82,17 @@ button:disabled{opacity:.6}
 <div id="paymentPanel" class="card hidden">
 <h2>Complete Your Registration</h2>
 <p>Your account is not active yet. Pay the one-time registration fee of <strong>UGX 5,000</strong>.</p>
-
 <div class="paymentInfo">
 <strong>Send UGX 5,000 to:</strong><br>
 MTN Mobile Money: 0752517620<br>
 Airtel Money: 0752517620<br>
 Recipient name: Businge
 </div>
-
 <p class="muted">Send the exact amount using the mobile money menu on your phone. Confirm the recipient name before sending.</p>
-
 <label for="network">Choose payment network</label>
-<select id="network">
-<option value="">Select network</option>
-<option value="MTN">MTN Mobile Money</option>
-<option value="AIRTEL">Airtel Money</option>
-</select>
-
+<select id="network"><option value="">Select network</option><option value="MTN">MTN Mobile Money</option><option value="AIRTEL">Airtel Money</option></select>
 <label for="transactionReference">Mobile Money transaction ID</label>
 <input id="transactionReference" placeholder="Enter transaction ID">
-
 <button id="submitPayment">Submit Payment Reference</button>
 <p id="paymentMessage" class="muted"></p>
 </div>
@@ -107,611 +118,316 @@ Recipient name: Businge
 <div id="paymentReviewList">Loading payments...</div>
 </div>
 
-<div id="memberServices" class="hidden">
+<div id="partnerAdminPanel" class="card hidden">
+<h2>Partner Campaign Requests</h2>
+<p class="muted">Review requests, contact the company, and agree written terms before changing a request's status. Status changes do not create tasks or verify company payment.</p>
+<button id="refreshPartnerRequests" class="secondary">Refresh Partner Requests</button>
+<div id="partnerReviewList">Loading partner requests...</div>
+</div>
 
+<div id="memberServices" class="hidden">
 <div class="card">
 <h2>Available Online Tasks</h2>
 <p class="muted">Tasks currently available to members.</p>
 <button id="refreshTasks" class="secondary">Refresh Tasks</button>
 <div id="taskList">Loading tasks...</div>
 </div>
-
 <div class="card">
 <h2>My Task Submissions</h2>
 <div id="mySubmissionList">Loading your submissions...</div>
 </div>
-
 <div class="card">
 <h2>Member Services</h2>
 <p>Referral programme: Coming soon</p>
 <p>Wallet and withdrawals: Coming soon</p>
 <p class="muted">Rewards depend on verified advertising revenue and published conditions. Listed rewards are not guaranteed payments.</p>
 </div>
-
 </div>
 
-<div class="card">
-<button id="logoutBtn">Logout</button>
-</div>
-
+<div class="card"><button id="logoutBtn">Logout</button></div>
 </div>
 </main>
 
 <script>
 const SUPABASE_URL = "https://njgwibxoklqhrjiioixy.supabase.co";
 const SUPABASE_KEY = "sb_publishable_VEOGA7BC4F38KQn2UjxBdA_1gnONqtF";
-
 const client = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
 const auth = document.getElementById("auth");
 const dashboard = document.getElementById("dashboard");
 const message = document.getElementById("message");
-
 let currentUser = null;
 let isAdmin = false;
 let paymentApproved = false;
 
 function showAuth(){
- currentUser=null;
- isAdmin=false;
- auth.classList.remove("hidden");
- dashboard.classList.add("hidden");
+ currentUser=null; isAdmin=false;
+ auth.classList.remove("hidden"); dashboard.classList.add("hidden");
 }
-
 async function checkAdmin(){
  const {data,error}=await client.rpc("is_chutty_admin");
- if(error){
-  console.error("Admin verification:",error.message);
-  isAdmin=false;
- }else{
-  isAdmin=data===true;
- }
+ isAdmin=!error && data===true;
  document.getElementById("adminBadge").classList.toggle("hidden",!isAdmin);
  document.getElementById("adminPanel").classList.toggle("hidden",!isAdmin);
  document.getElementById("paymentAdminPanel").classList.toggle("hidden",!isAdmin);
+ document.getElementById("partnerAdminPanel").classList.toggle("hidden",!isAdmin);
 }
-
 async function saveProfile(user){
  const fullName=user.user_metadata?.full_name || user.email.split("@")[0];
  const phone=user.user_metadata?.phone || null;
-
- const {error}=await client.from("profiles").upsert({
-  id:user.id,
-  full_name:fullName,
-  phone:phone
- },{onConflict:"id"});
-
+ const {error}=await client.from("profiles").upsert({id:user.id,full_name:fullName,phone:phone},{onConflict:"id"});
  if(error) throw error;
 }
-
 async function showDashboard(user){
- currentUser=user;
- auth.classList.add("hidden");
- dashboard.classList.remove("hidden");
-
+ currentUser=user; auth.classList.add("hidden"); dashboard.classList.remove("hidden");
  const name=user.user_metadata?.full_name || user.email.split("@")[0];
  document.getElementById("memberName").textContent=name;
  document.getElementById("memberEmail").textContent=user.email;
  document.getElementById("memberId").textContent=user.id;
-
  await checkAdmin();
-
  if(isAdmin){
   document.getElementById("accountStatus").textContent="Administrator account active.";
   document.getElementById("paymentPanel").classList.add("hidden");
   document.getElementById("memberLocked").classList.add("hidden");
   document.getElementById("memberServices").classList.remove("hidden");
-  loadTasks();
-  loadMySubmissions();
-  loadSubmissions();
-  loadPayments();
+  loadTasks(); loadMySubmissions(); loadSubmissions(); loadPayments(); loadPartnerRequests();
   return;
  }
-
  await checkPaymentStatus();
 }
-
 async function checkPaymentStatus(){
  if(!currentUser)return;
-
- const {data,error}=await client
-  .from("registration_payments")
-  .select("id,status,network,submitted_at")
-  .eq("member_id",currentUser.id)
-  .order("submitted_at",{ascending:false})
-  .limit(1);
-
- if(error){
-  document.getElementById("accountStatus").textContent=
-   "Could not check payment: "+error.message;
-  return;
- }
-
+ const {data,error}=await client.from("registration_payments").select("id,status,network,submitted_at").eq("member_id",currentUser.id).order("submitted_at",{ascending:false}).limit(1);
+ if(error){document.getElementById("accountStatus").textContent="Could not check payment: "+error.message;return;}
  const payment=data && data.length ? data[0] : null;
-
  document.getElementById("memberServices").classList.add("hidden");
  document.getElementById("paymentPanel").classList.add("hidden");
  document.getElementById("memberLocked").classList.add("hidden");
-
  if(!payment){
-  paymentApproved=false;
-  document.getElementById("accountStatus").textContent="Registration payment required.";
-  document.getElementById("paymentPanel").classList.remove("hidden");
-  return;
+  paymentApproved=false; document.getElementById("accountStatus").textContent="Registration payment required.";
+  document.getElementById("paymentPanel").classList.remove("hidden"); return;
  }
-
  if(payment.status==="approved"){
-  paymentApproved=true;
-  document.getElementById("accountStatus").textContent="Registration payment approved. Account active.";
-  document.getElementById("memberServices").classList.remove("hidden");
-  loadTasks();
-  loadMySubmissions();
+  paymentApproved=true; document.getElementById("accountStatus").textContent="Registration payment approved. Account active.";
+  document.getElementById("memberServices").classList.remove("hidden"); loadTasks(); loadMySubmissions();
  }else if(payment.status==="pending"){
-  paymentApproved=false;
-  document.getElementById("accountStatus").textContent="Payment submitted. Awaiting verification.";
-  document.getElementById("lockedMessage").textContent=
-   "Your "+payment.network+" payment reference is awaiting PURRY's verification.";
+  paymentApproved=false; document.getElementById("accountStatus").textContent="Payment submitted. Awaiting verification.";
+  document.getElementById("lockedMessage").textContent="Your "+payment.network+" payment reference is awaiting PURRY's verification.";
   document.getElementById("memberLocked").classList.remove("hidden");
  }else{
-  paymentApproved=false;
-  document.getElementById("accountStatus").textContent="Payment was rejected. Please submit a valid payment reference.";
+  paymentApproved=false; document.getElementById("accountStatus").textContent="Payment was rejected. Please submit a valid payment reference.";
   document.getElementById("paymentPanel").classList.remove("hidden");
-  document.getElementById("paymentMessage").textContent=
-   "Your previous payment submission was rejected. Please check your transaction details.";
+  document.getElementById("paymentMessage").textContent="Your previous payment submission was rejected. Please check your transaction details.";
  }
 }
 
 document.getElementById("registerBtn").onclick=async()=>{
  message.textContent="";
-
- const email=document.getElementById("email").value.trim();
- const password=document.getElementById("password").value;
- const fullName=document.getElementById("fullname").value.trim();
- const phone=document.getElementById("phone").value.trim();
-
- if(!fullName || !phone){
-  document.getElementById("fullname").classList.remove("hidden");
-  document.getElementById("phone").classList.remove("hidden");
-  message.textContent="Enter your full name and phone number.";
-  return;
- }
-
- if(!email || !password){
-  message.textContent="Enter your email and password.";
-  return;
- }
-
- if(password.length<6){
-  message.textContent="Password must have at least 6 characters.";
-  return;
- }
-
- const {data,error}=await client.auth.signUp({
-  email,
-  password,
-  options:{data:{full_name:fullName,phone:phone}}
- });
-
- if(error){
-  message.textContent=error.message;
-  return;
- }
-
- message.textContent=data.session
-  ?"Registration successful. Log in to complete your payment."
-  :"Registration received. Confirm your email, then log in to pay your registration fee.";
+ const email=document.getElementById("email").value.trim(), password=document.getElementById("password").value;
+ const fullName=document.getElementById("fullname").value.trim(), phone=document.getElementById("phone").value.trim();
+ if(!fullName || !phone){document.getElementById("fullname").classList.remove("hidden");document.getElementById("phone").classList.remove("hidden");message.textContent="Enter your full name and phone number.";return;}
+ if(!email || !password){message.textContent="Enter your email and password.";return;}
+ if(password.length<6){message.textContent="Password must have at least 6 characters.";return;}
+ const {data,error}=await client.auth.signUp({email,password,options:{data:{full_name:fullName,phone:phone}}});
+ if(error){message.textContent=error.message;return;}
+ message.textContent=data.session?"Registration successful. Log in to complete your payment.":"Registration received. Confirm your email, then log in to pay your registration fee.";
 };
-
 document.getElementById("loginBtn").onclick=async()=>{
  message.textContent="Logging in...";
-
- const email=document.getElementById("email").value.trim();
- const password=document.getElementById("password").value;
-
+ const email=document.getElementById("email").value.trim(), password=document.getElementById("password").value;
  const {data,error}=await client.auth.signInWithPassword({email,password});
-
- if(error){
-  message.textContent=error.message;
-  return;
- }
-
- try{
-  await saveProfile(data.user);
-  await showDashboard(data.user);
- }catch(e){
-  message.textContent="Login error: "+e.message;
- }
+ if(error){message.textContent=error.message;return;}
+ try{await saveProfile(data.user);await showDashboard(data.user);}catch(e){message.textContent="Login error: "+e.message;}
 };
-
 document.getElementById("submitPayment").onclick=async()=>{
- const network=document.getElementById("network").value;
- const reference=document.getElementById("transactionReference").value.trim();
- const output=document.getElementById("paymentMessage");
- const button=document.getElementById("submitPayment");
-
- if(!network || !reference){
-  output.textContent="Choose a network and enter your transaction ID.";
-  return;
- }
-
- if(reference.length<5){
-  output.textContent="Please enter a valid transaction ID.";
-  return;
- }
-
- button.disabled=true;
- output.textContent="Submitting payment reference...";
-
- const {error}=await client.from("registration_payments").insert({
-  member_id:currentUser.id,
-  network:network,
-  amount:5000,
-  transaction_reference:reference,
-  status:"pending"
- });
-
+ const network=document.getElementById("network").value, reference=document.getElementById("transactionReference").value.trim();
+ const output=document.getElementById("paymentMessage"), button=document.getElementById("submitPayment");
+ if(!network || !reference){output.textContent="Choose a network and enter your transaction ID.";return;}
+ if(reference.length<5){output.textContent="Please enter a valid transaction ID.";return;}
+ button.disabled=true; output.textContent="Submitting payment reference...";
+ const {error}=await client.from("registration_payments").insert({member_id:currentUser.id,network,amount:5000,transaction_reference:reference,status:"pending"});
  button.disabled=false;
-
- if(error){
-  output.textContent="Submission failed: "+error.message;
-  return;
- }
-
+ if(error){output.textContent="Submission failed: "+error.message;return;}
  document.getElementById("transactionReference").value="";
- document.getElementById("paymentMessage").textContent=
-  "Payment reference received. PURRY must verify the transaction before your account is activated.";
-
+ output.textContent="Payment reference received. PURRY must verify the transaction before your account is activated.";
  await checkPaymentStatus();
 };
-
 document.getElementById("checkPayment").onclick=checkPaymentStatus;
 
 async function loadPayments(){
  if(!isAdmin)return;
-
- const container=document.getElementById("paymentReviewList");
- container.textContent="Loading payments...";
-
- const {data,error}=await client
-  .from("registration_payments")
-  .select("id,member_id,network,amount,transaction_reference,status,submitted_at")
-  .order("submitted_at",{ascending:false});
-
- if(error){
-  container.textContent="Could not load payments: "+error.message;
-  return;
- }
-
- if(!data || !data.length){
-  container.textContent="No registration payments submitted yet.";
-  return;
- }
-
+ const container=document.getElementById("paymentReviewList"); container.textContent="Loading payments...";
+ const {data,error}=await client.from("registration_payments").select("id,member_id,network,amount,transaction_reference,status,submitted_at").order("submitted_at",{ascending:false});
+ if(error){container.textContent="Could not load payments: "+error.message;return;}
+ if(!data?.length){container.textContent="No registration payments submitted yet.";return;}
  container.replaceChildren();
-
  data.forEach(item=>{
-  const card=document.createElement("div");
-  card.className="task";
-
-  const details=document.createElement("p");
-  details.textContent=
-   "Member ID: "+item.member_id+
-   "\nNetwork: "+item.network+
-   "\nAmount: UGX "+Number(item.amount).toLocaleString()+
-   "\nTransaction ID: "+item.transaction_reference;
-
-  const status=document.createElement("p");
-  status.className="status";
-  status.textContent="Status: "+item.status.toUpperCase();
-
-  card.append(details,status);
-
+  const card=document.createElement("div");card.className="task";
+  const details=document.createElement("p");details.textContent="Member ID: "+item.member_id+"\nNetwork: "+item.network+"\nAmount: UGX "+Number(item.amount).toLocaleString()+"\nTransaction ID: "+item.transaction_reference;
+  const status=document.createElement("p");status.className="status";status.textContent="Status: "+item.status.toUpperCase();card.append(details,status);
   if(item.status==="pending"){
-   const approve=document.createElement("button");
-   approve.textContent="Approve Payment";
-   approve.onclick=()=>reviewPayment(item.id,"approved",approve);
-
-   const reject=document.createElement("button");
-   reject.textContent="Reject Payment";
-   reject.className="reject";
-   reject.onclick=()=>reviewPayment(item.id,"rejected",reject);
-
-   card.append(approve,reject);
-  }
-
-  container.appendChild(card);
+   const approve=document.createElement("button");approve.textContent="Approve Payment";approve.onclick=()=>reviewPayment(item.id,"approved",approve);
+   const reject=document.createElement("button");reject.textContent="Reject Payment";reject.className="reject";reject.onclick=()=>reviewPayment(item.id,"rejected",reject);card.append(approve,reject);
+  } container.appendChild(card);
  });
 }
-
 async function reviewPayment(id,newStatus,button){
  if(!isAdmin)return;
-
- const warning=newStatus==="approved"
-  ?"Only approve after checking the actual mobile money transaction. Confirm it is UGX 5,000 and was received by the correct recipient.":"Reject this payment submission?";
-
- if(!confirm(warning))return;
-
- button.disabled=true;
-
- const {error}=await client.from("registration_payments")
-  .update({
-   status:newStatus,
-   reviewed_by:currentUser.id,
-   reviewed_at:new Date().toISOString()
-  })
-  .eq("id",id)
-  .eq("status","pending");
-
- if(error){
-  button.disabled=false;
-  alert("Payment update failed: "+error.message);
-  return;
- }
-
- await loadPayments();
- alert("Payment marked "+newStatus+".");
+ const warning=newStatus==="approved"?"Only approve after checking the actual mobile money transaction. Confirm it is UGX 5,000 and was received by the correct recipient.":"Reject this payment submission?";
+ if(!confirm(warning))return;button.disabled=true;
+ const {error}=await client.from("registration_payments").update({status:newStatus,reviewed_by:currentUser.id,reviewed_at:new Date().toISOString()}).eq("id",id).eq("status","pending");
+ if(error){button.disabled=false;alert("Payment update failed: "+error.message);return;}
+ await loadPayments();alert("Payment marked "+newStatus+".");
 }
-
 async function loadTasks(){
  if(!currentUser || (!paymentApproved && !isAdmin))return;
-
- const taskList=document.getElementById("taskList");
- taskList.textContent="Loading tasks...";
-
- const {data,error}=await client.from("tasks")
-  .select("id,title,description,category,reward_amount,created_at")
-  .eq("status","active")
-  .order("created_at",{ascending:false});
-
- if(error){
-  taskList.textContent="Could not load tasks: "+error.message;
-  return;
- }
-
- if(!data || !data.length){
-  taskList.textContent="No active tasks available right now.";
-  return;
- }
-
+ const taskList=document.getElementById("taskList");taskList.textContent="Loading tasks...";
+ const {data,error}=await client.from("tasks").select("id,title,description,category,reward_amount,created_at").eq("status","active").order("created_at",{ascending:false});
+ if(error){taskList.textContent="Could not load tasks: "+error.message;return;}
+ if(!data?.length){taskList.textContent="No active tasks available right now.";return;}
  taskList.replaceChildren();
-
  data.forEach(task=>{
-  const card=document.createElement("div");
-  card.className="task";
-
-  const title=document.createElement("h3");
-  title.textContent=task.title;
-
-  const description=document.createElement("p");
-  description.textContent=task.description;
-
-  const category=document.createElement("p");
-  category.textContent="Category: "+task.category;
-
-  const reward=document.createElement("p");
-  reward.textContent="Listed reward: UGX "+Number(task.reward_amount).toLocaleString();
-
-  const label=document.createElement("p");
-  label.textContent="Submit your task proof link:";
-
-  const proofInput=document.createElement("input");
-  proofInput.type="url";
-  proofInput.placeholder="Paste your proof link here";
-
-  const submitButton=document.createElement("button");
-  submitButton.textContent="Submit Completed Task";
-
-  const statusText=document.createElement("p");
-  statusText.className="muted";
-
+  const card=document.createElement("div");card.className="task";
+  const title=document.createElement("h3");title.textContent=task.title;
+  const description=document.createElement("p");description.textContent=task.description;
+  const category=document.createElement("p");category.textContent="Category: "+task.category;
+  const reward=document.createElement("p");reward.textContent="Listed reward: UGX "+Number(task.reward_amount).toLocaleString();
+  const label=document.createElement("p");label.textContent="Submit your task proof link:";
+  const proofInput=document.createElement("input");proofInput.type="url";proofInput.placeholder="Paste your proof link here";
+  const submitButton=document.createElement("button");submitButton.textContent="Submit Completed Task";
+  const statusText=document.createElement("p");statusText.className="muted";
   submitButton.onclick=()=>submitTask(task.id,proofInput,statusText,submitButton);
-
-  card.append(title,description,category,reward,label,proofInput,submitButton,statusText);
-  taskList.appendChild(card);
+  card.append(title,description,category,reward,label,proofInput,submitButton,statusText);taskList.appendChild(card);
  });
 }
-
 async function submitTask(taskId,proofInput,statusText,submitButton){
- if(!currentUser || (!paymentApproved && !isAdmin)){
-  statusText.textContent="Registration payment approval is required.";
-  return;
- }
-
+ if(!currentUser || (!paymentApproved && !isAdmin)){statusText.textContent="Registration payment approval is required.";return;}
  const proofUrl=proofInput.value.trim();
-
- try{
-  const parsed=new URL(proofUrl);
-  if(parsed.protocol!=="https:")throw new Error("Invalid URL");
- }catch{
-  statusText.textContent="Enter a valid link beginning with https://";
-  return;
- }
-
- submitButton.disabled=true;
- statusText.textContent="Submitting proof...";
-
- const {error}=await client.from("task_submissions").insert({
-  task_id:taskId,
-  member_id:currentUser.id,
-  proof_url:proofUrl,
-  status:"pending"
- });
-
+ try{const parsed=new URL(proofUrl);if(parsed.protocol!=="https:")throw new Error("Invalid URL");}catch{statusText.textContent="Enter a valid link beginning with https://";return;}
+ submitButton.disabled=true;statusText.textContent="Submitting proof...";
+ const {error}=await client.from("task_submissions").insert({task_id:taskId,member_id:currentUser.id,proof_url:proofUrl,status:"pending"});
  submitButton.disabled=false;
-
- if(error){
-  statusText.textContent="Submission failed: "+error.message;
-  return;
- }
-
- proofInput.value="";
- statusText.textContent="Submission received. Awaiting review.";
- loadMySubmissions();
+ if(error){statusText.textContent="Submission failed: "+error.message;return;}
+ proofInput.value="";statusText.textContent="Submission received. Awaiting review.";loadMySubmissions();
 }
-
 async function loadMySubmissions(){
  if(!currentUser || (!paymentApproved && !isAdmin))return;
-
- const container=document.getElementById("mySubmissionList");
- container.textContent="Loading your submissions...";
-
- const {data,error}=await client.from("task_submissions")
-  .select("id,task_id,proof_url,status,created_at")
-  .eq("member_id",currentUser.id)
-  .order("created_at",{ascending:false});
-
- if(error){
-  container.textContent="Could not load submissions: "+error.message;
-  return;
- }
-
- if(!data || !data.length){
-  container.textContent="You have not submitted any tasks yet.";
-  return;
- }
-
+ const container=document.getElementById("mySubmissionList");container.textContent="Loading your submissions...";
+ const {data,error}=await client.from("task_submissions").select("id,task_id,proof_url,status,created_at").eq("member_id",currentUser.id).order("created_at",{ascending:false});
+ if(error){container.textContent="Could not load submissions: "+error.message;return;}
+ if(!data?.length){container.textContent="You have not submitted any tasks yet.";return;}
  container.replaceChildren();
-
  data.forEach(item=>{
-  const card=document.createElement("div");
-  card.className="task";
-
-  const task=document.createElement("p");
-  task.textContent="Task ID: "+item.task_id;
-
-  const status=document.createElement("p");
-  status.className="status";
-  status.textContent="Status: "+item.status.toUpperCase();
-
-  const proof=document.createElement("a");
-  proof.href=item.proof_url;
-  proof.target="_blank";
-  proof.rel="noopener noreferrer";
-  proof.textContent="View submitted proof";
-
-  card.append(task,status,proof);
-  container.appendChild(card);
+  const card=document.createElement("div");card.className="task";
+  const task=document.createElement("p");task.textContent="Task ID: "+item.task_id;
+  const status=document.createElement("p");status.className="status";status.textContent="Status: "+item.status.toUpperCase();
+  const proof=document.createElement("a");proof.href=item.proof_url;proof.target="_blank";proof.rel="noopener noreferrer";proof.textContent="View submitted proof";
+  card.append(task,status,proof);container.appendChild(card);
  });
 }
-
 async function loadSubmissions(){
  if(!isAdmin)return;
-
- const container=document.getElementById("submissionList");
- container.textContent="Loading submissions...";
-
- const {data,error}=await client.from("task_submissions")
-  .select("id,task_id,member_id,proof_url,status,created_at")
-  .order("created_at",{ascending:false});
-
- if(error){
-  container.textContent="Could not load submissions: "+error.message;
-  return;
- }
-
- if(!data || !data.length){
-  container.textContent="No member submissions yet.";
-  return;
- }
-
+ const container=document.getElementById("submissionList");container.textContent="Loading submissions...";
+ const {data,error}=await client.from("task_submissions").select("id,task_id,member_id,proof_url,status,created_at").order("created_at",{ascending:false});
+ if(error){container.textContent="Could not load submissions: "+error.message;return;}
+ if(!data?.length){container.textContent="No member submissions yet.";return;}
  container.replaceChildren();
-
  data.forEach(item=>{
-  const card=document.createElement("div");
-  card.className="task";
-
-  const heading=document.createElement("h3");
-  heading.textContent="Task submission";
-
-  const task=document.createElement("p");
-  task.textContent="Task ID: "+item.task_id;
-
-  const member=document.createElement("p");
-  member.textContent="Member ID: "+item.member_id;
-
-  const status=document.createElement("p");
-  status.className="status";
-  status.textContent="Status: "+item.status.toUpperCase();
-
-  const proof=document.createElement("a");
-  proof.href=item.proof_url;
-  proof.target="_blank";
-  proof.rel="noopener noreferrer";
-  proof.textContent="Open submitted proof";
-
+  const card=document.createElement("div");card.className="task";
+  const heading=document.createElement("h3");heading.textContent="Task submission";
+  const task=document.createElement("p");task.textContent="Task ID: "+item.task_id;
+  const member=document.createElement("p");member.textContent="Member ID: "+item.member_id;
+  const status=document.createElement("p");status.className="status";status.textContent="Status: "+item.status.toUpperCase();
+  const proof=document.createElement("a");proof.href=item.proof_url;proof.target="_blank";proof.rel="noopener noreferrer";proof.textContent="Open submitted proof";
   card.append(heading,task,member,status,proof);
-
   if(item.status==="pending"){
-   const approve=document.createElement("button");
-   approve.textContent="Approve Submission";
-   approve.onclick=()=>updateSubmission(item.id,"approved",approve);
-
-   const reject=document.createElement("button");
-   reject.textContent="Reject Submission";
-   reject.className="reject";
-   reject.onclick=()=>updateSubmission(item.id,"rejected",reject);
-
+   const approve=document.createElement("button");approve.textContent="Approve Submission";approve.onclick=()=>updateSubmission(item.id,"approved",approve);
+   const reject=document.createElement("button");reject.textContent="Reject Submission";reject.className="reject";reject.onclick=()=>updateSubmission(item.id,"rejected",reject);
    card.append(approve,reject);
-  }
-
-  container.appendChild(card);
+  }container.appendChild(card);
  });
 }
-
 async function updateSubmission(id,newStatus,button){
  if(!isAdmin)return;
-
  if(!confirm("Are you sure you want to mark this submission as "+newStatus+"?"))return;
-
  button.disabled=true;
+ const {error}=await client.from("task_submissions").update({status:newStatus}).eq("id",id);
+ if(error){button.disabled=false;alert("Update failed: "+error.message);return;}
+ await loadSubmissions();await loadMySubmissions();alert("Submission marked as "+newStatus+".");
+}
 
- const {error}=await client.from("task_submissions")
-  .update({status:newStatus})
-  .eq("id",id);
+/* PARTNER REQUEST FORM: public insert only; no public access to read or edit requests */
+document.getElementById("partnerRequestForm").addEventListener("submit",async(event)=>{
+ event.preventDefault();
+ const button=document.getElementById("partnerSubmit"), output=document.getElementById("partnerMessage");
+ if(!document.getElementById("partnerAgree").checked){output.textContent="Please confirm the acknowledgement.";return;}
+ const peopleValue=document.getElementById("partnerPeople").value;
+ const budgetValue=document.getElementById("partnerBudget").value;
+ const request={
+  company_name:document.getElementById("partnerCompany").value.trim(),
+  contact_name:document.getElementById("partnerContact").value.trim(),
+  email:document.getElementById("partnerEmail").value.trim(),
+  phone:document.getElementById("partnerPhone").value.trim(),
+  task_title:document.getElementById("partnerTitle").value.trim(),
+  description:document.getElementById("partnerDescription").value.trim(),
+  people_needed:peopleValue?Number(peopleValue):null,
+  proposed_budget:budgetValue?Number(budgetValue):null,
+  deadline:document.getElementById("partnerDeadline").value||null,
+  proof_requirements:document.getElementById("partnerProof").value.trim()||null,
+  status:"submitted"
+ };
+ if(Object.values(request).some(v=>typeof v==="string" && !v && ["company_name","contact_name","email","phone","task_title","description"].includes(Object.keys(request).find(k=>request[k]===v)))){output.textContent="Please complete all required fields.";return;}
+ button.disabled=true;output.textContent="Sending your request...";
+ const {error}=await client.from("partner_task_requests").insert(request);
+ button.disabled=false;
+ if(error){output.textContent="Could not submit request: "+error.message;return;}
+ document.getElementById("partnerRequestForm").reset();
+ output.textContent="Your partner request has been received. CHUTTY will review it and contact you. Submission does not guarantee campaign approval or payment.";
+});
 
- if(error){
-  button.disabled=false;
-  alert("Update failed: "+error.message);
-  return;
- }
-
- await loadSubmissions();
- await loadMySubmissions();
- alert("Submission marked as "+newStatus+".");
+const partnerStatuses=["submitted","under_review","approved_for_campaign","in_progress","completed","invoiced","paid","declined"];
+async function loadPartnerRequests(){
+ if(!isAdmin)return;
+ const container=document.getElementById("partnerReviewList");container.textContent="Loading partner requests...";
+ const {data,error}=await client.from("partner_task_requests").select("id,company_name,contact_name,email,phone,task_title,description,people_needed,proposed_budget,deadline,proof_requirements,status,created_at").order("created_at",{ascending:false});
+ if(error){container.textContent="Could not load partner requests: "+error.message;return;}
+ if(!data?.length){container.textContent="No partner requests received yet.";return;}
+ container.replaceChildren();
+ data.forEach(item=>{
+  const card=document.createElement("div");card.className="task";
+  const heading=document.createElement("h3");heading.textContent=item.task_title;
+  const details=document.createElement("p");
+  details.textContent="Company: "+item.company_name+"\nContact: "+item.contact_name+"\nEmail: "+item.email+"\nPhone: "+item.phone+"\nPeople needed: "+(item.people_needed??"Not specified")+"\nProposed budget: "+(item.proposed_budget==null?"Not specified":"UGX "+Number(item.proposed_budget).toLocaleString())+"\nDeadline: "+(item.deadline||"Not specified")+"\nStatus: "+item.status+"\n\nDescription: "+item.description+"\n\nProof requirements: "+(item.proof_requirements||"Not specified");
+  const select=document.createElement("select");
+  partnerStatuses.forEach(s=>{const option=document.createElement("option");option.value=s;option.textContent=s.replaceAll("_"," ");select.appendChild(option);});
+  select.value=item.status;
+  const save=document.createElement("button");save.textContent="Update Request Status";
+  save.onclick=()=>updatePartnerStatus(item.id,select.value,save);
+  card.append(heading,details,select,save);container.appendChild(card);
+ });
+}
+async function updatePartnerStatus(id,newStatus,button){
+ if(!isAdmin || !partnerStatuses.includes(newStatus))return;
+ if(!confirm("Update this partner request to '"+newStatus+"'? This does not create a member task or confirm that the company has paid."))return;
+ button.disabled=true;
+ const {error}=await client.from("partner_task_requests").update({status:newStatus,reviewed_by:currentUser.id,updated_at:new Date().toISOString()}).eq("id",id);
+ if(error){button.disabled=false;alert("Could not update request: "+error.message);return;}
+ await loadPartnerRequests();alert("Partner request status updated.");
 }
 
 document.getElementById("refreshTasks").onclick=loadTasks;
 document.getElementById("refreshSubmissions").onclick=loadSubmissions;
 document.getElementById("refreshPayments").onclick=loadPayments;
-
+document.getElementById("refreshPartnerRequests").onclick=loadPartnerRequests;
 document.getElementById("logoutBtn").onclick=async()=>{
- const {error}=await client.auth.signOut();
- if(error){
-  alert(error.message);
-  return;
- }
- showAuth();
+ const {error}=await client.auth.signOut();if(error){alert(error.message);return;}showAuth();
 };
-
 async function restoreSession(){
  const {data,error}=await client.auth.getSession();
-
- if(error){
-  message.textContent=error.message;
-  return;
- }
-
- if(data.session){
-  try{
-   await saveProfile(data.session.user);
-   await showDashboard(data.session.user);
-  }catch(e){
-   message.textContent="Profile error: "+e.message;
-  }
- }
+ if(error){message.textContent=error.message;return;}
+ if(data.session){try{await saveProfile(data.session.user);await showDashboard(data.session.user);}catch(e){message.textContent="Profile error: "+e.message;}}
 }
-
 restoreSession();
 </script>
 </body>
-</html>
+ </html>
